@@ -9,7 +9,7 @@ describe("version tag", () => {
     const user = userEvent.setup();
     renderApp();
 
-    for (const view of ["Planner", "Log", "Analysis", "Settings"]) {
+    for (const view of ["Planner", "Timetable", "Log", "Analysis", "Settings"]) {
       await goTo(user, view);
       expect(screen.getByText(`v${version}`)).toBeTruthy();
     }

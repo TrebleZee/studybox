@@ -1,4 +1,5 @@
 import { buildInitialGame, normalizeGame, settleLegacyXP } from "./gameLogic.js";
+import { isPlaceable, overlaps } from "./studyPlan.js";
 import { childKey, deletedAt, mergeTombstones, subtaskKey } from "./tombstones.js";
 
 // Deterministic merge of two copies of a user's data (schema v3), using only
@@ -207,11 +208,40 @@ export const mergeSessionLists = (left, right, tombstones) =>
     .filter((session) => survives(session, tombstones, "sessions", session.id))
     .sort(bySessionOrder);
 
+// Planned blocks (sb-study-plan) merge by LWW per id. A tombstone removes a
+// block unless it was edited after the deletion. Concurrent edits can create
+// overlapping blocks on different tabs, so resolve those conflicts in a
+// deterministic order: newest edit wins, then id breaks timestamp ties. Invalid
+// blocks are kept as stored but do not participate in calendar conflicts.
+const byPlanOrder = (a, b) => {
+  const [x, y] = [`${a.date} ${a.startTime}`, `${b.date} ${b.startTime}`];
+  if (x !== y) return x < y ? -1 : 1;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+};
+
+const byPlanPriority = (a, b) => {
+  if (stamp(a) !== stamp(b)) return stamp(a) > stamp(b) ? -1 : 1;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+};
+
+export const mergePlanLists = (left, right, tombstones) => {
+  const merged = mergeById(left, right, pick).filter((block) => survives(block, tombstones, "planBlocks", block.id));
+  const candidates = merged.filter(isPlaceable).sort(byPlanPriority);
+  const accepted = [];
+  candidates.forEach((block) => {
+    if (!accepted.some((other) => overlaps(block, other))) accepted.push(block);
+  });
+  const rejectedIds = new Set(candidates.filter((block) => !accepted.includes(block)).map((block) => block.id));
+  return merged.filter((block) => !rejectedIds.has(block.id)).sort(byPlanOrder);
+};
+
 // Two game states over the same records (two tabs on one device).
 export const mergeGameStates = (left, right, sessions, subjects, nowMs = Date.now()) =>
   mergeGame({ game: left, sessions, subjects }, { game: right, sessions, subjects }, sessions, subjects, nowMs);
 
-// Both inputs: { subjects, sessions, tombstones, game }, already normalized.
+// Both inputs: { subjects, sessions, tombstones, game, studyPlan? }, already
+// normalized. The plan is merged (and returned) when either side has one; a
+// copy without one (a backup from before the timetable) adds no blocks.
 export const mergeData = (local, incoming, nowMs = Date.now()) => {
   const tombstones = mergeTombstones(local.tombstones, incoming.tombstones);
   const subjects = mergeSubjectLists(local.subjects, incoming.subjects, tombstones);
@@ -221,5 +251,8 @@ export const mergeData = (local, incoming, nowMs = Date.now()) => {
     sessions,
     tombstones,
     game: mergeGame(local, incoming, sessions, subjects, nowMs),
+    ...(local.studyPlan || incoming.studyPlan
+      ? { studyPlan: mergePlanLists(local.studyPlan || [], incoming.studyPlan || [], tombstones) }
+      : {}),
   };
 };

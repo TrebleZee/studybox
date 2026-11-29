@@ -33,6 +33,28 @@ describe("tab merges", () => {
     expect(sessions([], [session("a")])).toEqual([]);
   });
 
+  it("merges another tab's planned blocks and respects this tab's deletion", () => {
+    const block = (id, updatedAt = "2026-09-14T10:00:00.000Z") => ({
+      id,
+      date: "2026-09-15",
+      startTime: "09:00",
+      durationMinutes: 30,
+      subjectId: "maths",
+      subjectName: "Maths",
+      subjectColor: "#4F9CF9",
+      done: false,
+      updatedAt,
+    });
+    const mine = block("mine");
+    const theirs = block("theirs", "2026-09-14T11:00:00.000Z");
+    localStorage.setItem(STORAGE_KEYS.studyPlan, JSON.stringify([theirs]));
+    localStorage.setItem(STORAGE_KEYS.tombstones, JSON.stringify(emptyTombstones()));
+    const deletedHere = addTombstone(emptyTombstones(), "planBlocks", "mine", "2026-09-14T12:00:00.000Z");
+    const { studyPlan } = tabMerges(deletedHere);
+
+    expect(studyPlan([mine], [theirs]).map((record) => record.id)).toEqual(["theirs"]);
+  });
+
   it("drops what the other tab deleted, from the stored tombstones", () => {
     localStorage.setItem(
       STORAGE_KEYS.tombstones,
@@ -79,6 +101,21 @@ describe("storedBackup", () => {
     const backup = storedBackup();
     expect(backup.unreadable).toEqual({ [STORAGE_KEYS.subjects]: '[{"id":"maths","na' });
     expect(Array.isArray(backup.subjects)).toBe(true);
+  });
+
+  it("includes the planned timetable in the stored backup", () => {
+    const plan = [{
+      id: "plan-1",
+      date: "2026-09-15",
+      startTime: "09:00",
+      durationMinutes: 30,
+      subjectId: "maths",
+      subjectName: "Maths",
+      subjectColor: "#4F9CF9",
+      done: false,
+    }];
+    localStorage.setItem(STORAGE_KEYS.studyPlan, JSON.stringify(plan));
+    expect(storedBackup().studyPlan).toEqual(plan);
   });
 
   it("has no unreadable field when everything parses", () => {

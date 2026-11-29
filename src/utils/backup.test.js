@@ -22,6 +22,18 @@ const sampleState = () => {
     ]),
     themeId: "forest",
     game: { ...DEFAULT_GAME, currentStreak: 4, longestStreak: 9, lastStudyDate: "2026-06-19", totalXP: 740 },
+    studyPlan: [
+      {
+        id: "plan-1",
+        date: "2026-06-20",
+        startTime: "09:00",
+        durationMinutes: 30,
+        subjectId: "physics",
+        subjectName: "Physics",
+        subjectColor: "#4F9CF9",
+        done: false,
+      },
+    ],
   };
 };
 
@@ -29,9 +41,10 @@ describe("backup", () => {
   it("builds valid JSON containing subjects, sessions, theme, game and a version", () => {
     const state = sampleState();
     const parsed = JSON.parse(JSON.stringify(buildBackup(state)));
-    expect(Object.keys(parsed).sort()).toEqual(["game", "sessions", "subjects", "theme", "tombstones", "version"]);
+    expect(Object.keys(parsed).sort()).toEqual(["game", "sessions", "studyPlan", "subjects", "theme", "tombstones", "version"]);
     expect(parsed.theme).toBe("forest");
-    expect(parsed.version).toBe(3);
+    expect(parsed.version).toBe(4);
+    expect(parsed.studyPlan).toEqual(state.studyPlan);
   });
 
   it("round-trips through export and import to identical state", () => {
@@ -41,6 +54,12 @@ describe("backup", () => {
     expect(restored.sessions).toEqual(state.sessions);
     expect(restored.themeId).toBe(state.themeId);
     expect(restored.game).toEqual(state.game);
+    expect(restored.studyPlan).toEqual(state.studyPlan);
+  });
+
+  it("loads older backups without inventing a plan", () => {
+    const restored = parseBackup(JSON.stringify({ version: 3, subjects: [], sessions: [] }));
+    expect(restored).not.toHaveProperty("studyPlan");
   });
 
   it("loads a v1 backup, migrating subjects without losing progress", () => {

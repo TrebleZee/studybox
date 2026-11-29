@@ -1,8 +1,14 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import process from 'node:process'
+
+const worktreeRoot = process.cwd().replace(/[\\/]\.claude[\\/]worktrees[\\/][^\\/]+[\\/]?$/, "")
 
 export default defineConfig({
+  server: {
+    fs: { allow: [process.cwd(), worktreeRoot] },
+  },
   plugins: [
     react(),
     VitePWA({

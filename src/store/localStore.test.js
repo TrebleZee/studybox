@@ -70,6 +70,7 @@ describe("store seam", () => {
       [
         STORAGE_KEYS.game,
         STORAGE_KEYS.sessions,
+        STORAGE_KEYS.studyPlan,
         STORAGE_KEYS.subjects,
         STORAGE_KEYS.theme,
         STORAGE_KEYS.tombstones,

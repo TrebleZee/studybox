@@ -99,6 +99,22 @@ describe("removeTombstone", () => {
 });
 
 describe("undoing a delete", () => {
+  it("restores a planned block at its original position and removes its tombstone", () => {
+    const before = { ...state(), studyPlan: [{ id: "plan-1", subjectName: "Maths", updatedAt: at }, { id: "plan-2", subjectName: "Physics", updatedAt: at }] };
+    const entry = describeDeletion(before, "planBlocks", "plan-1");
+    const tombstones = addTombstone(before.tombstones, "planBlocks", "plan-1", later);
+    const deleted = { ...before, studyPlan: before.studyPlan.slice(1), tombstones };
+    const restored = restoreDeletion(deleted, entry, undoneAt);
+
+    expect(restored.studyPlan.map((block) => block.id)).toEqual(["plan-1", "plan-2"]);
+    expect(restored.studyPlan[0].updatedAt).toBe(undoneAt);
+    expect(restored.tombstones.planBlocks).toBeUndefined();
+    expect(describeDeletion(before, "planBlocks", "plan-1").name).toBe("Maths block");
+
+    const merged = mergeData({ ...restored, game: DEFAULT_GAME }, { ...deleted, game: DEFAULT_GAME });
+    expect(merged.studyPlan.map((block) => block.id)).toContain("plan-1");
+  });
+
   it.each([
     ["subjects", "maths", null],
     ["subjects", "physics", null],

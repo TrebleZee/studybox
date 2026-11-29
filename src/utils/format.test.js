@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { fmt, fmtDate, fmtDur } from "./format.js";
+import { fmt, fmtDate, fmtDur, loggedSecs } from "./format.js";
+
+describe("loggedSecs", () => {
+  const sessions = [
+    { subjectId: "a", duration: 60 },
+    { subjectId: "b", duration: 30 },
+    { subjectId: "a", duration: 5 },
+  ];
+  it("totals every session, or one subject's", () => {
+    expect(loggedSecs(sessions)).toBe(95);
+    expect(loggedSecs(sessions, "a")).toBe(65);
+    expect(loggedSecs(sessions, "missing")).toBe(0);
+    expect(loggedSecs([])).toBe(0);
+  });
+});
 
 describe("fmt", () => {
   it("formats mm:ss under an hour and h:mm:ss above", () => {

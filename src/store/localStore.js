@@ -15,6 +15,7 @@ export const STORAGE_KEYS = {
   timer: "sb-timer",
   sessionDraft: "sb-session-draft",
   tombstones: "sb-tombstones",
+  studyPlan: "sb-study-plan",
   schema: "sb-schema",
 };
 
@@ -36,6 +37,7 @@ export const KEY_SCOPES = {
   [STORAGE_KEYS.game]: "account",
   [STORAGE_KEYS.theme]: "account",
   [STORAGE_KEYS.tombstones]: "account",
+  [STORAGE_KEYS.studyPlan]: "account",
   [STORAGE_KEYS.asana]: "device",
   [STORAGE_KEYS.asanaStats]: "device",
   [STORAGE_KEYS.onboarded]: "device",

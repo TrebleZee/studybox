@@ -1,7 +1,8 @@
 import { normalizeAsanaConfig } from "../services/asanaClient.js";
 import { BACKUP_VERSION, buildBackup } from "../utils/backup.js";
 import { buildInitialGame, normalizeGame } from "../utils/gameLogic.js";
-import { mergeGameStates, mergeSessionLists, mergeSubjectLists } from "../utils/merge.js";
+import { mergeGameStates, mergePlanLists, mergeSessionLists, mergeSubjectLists } from "../utils/merge.js";
+import { normalizeStudyPlan } from "../utils/studyPlan.js";
 import { isUntouchedDefaultSubjects, normalizeSessions, normalizeSubjects } from "../utils/subjects.js";
 import { mergeTombstones, normalizeTombstones } from "../utils/tombstones.js";
 import { isUnreadable, loadJson, loadText, STORAGE_KEYS, unreadableText } from "./localStore.js";
@@ -21,6 +22,8 @@ export const loaders = {
   // here" from "never existed here".
   tombstones: () => normalizeTombstones(loadJson(K.tombstones, null)),
   onboarded: () => loadJson(K.onboarded, false),
+  // Planned study blocks (the timetable), apart from logged sessions.
+  studyPlan: () => normalizeStudyPlan(loadJson(K.studyPlan, [])),
 };
 
 // A backup built straight from storage, not from React state, for when
@@ -47,6 +50,7 @@ const rawOrBuiltBackup = () => {
       themeId: loaders.theme(),
       game: loaders.game(),
       tombstones: loaders.tombstones(),
+      studyPlan: loaders.studyPlan(),
     });
   } catch {
     return {
@@ -55,6 +59,7 @@ const rawOrBuiltBackup = () => {
       theme: loadJson(K.theme, null),
       game: loadJson(K.game, null),
       tombstones: loadJson(K.tombstones, null),
+      studyPlan: loadJson(K.studyPlan, null),
       version: BACKUP_VERSION,
     };
   }
@@ -82,6 +87,7 @@ export const tabMerges = (localTombstones) => {
     subjects: (local, theirs) =>
       isUntouchedDefaultSubjects(local) ? theirs : normalizeSubjects(mergeSubjectLists(local, theirs, tombstones())),
     sessions: (local, theirs) => normalizeSessions(mergeSessionLists(local, theirs, tombstones())),
+    studyPlan: (local, theirs) => normalizeStudyPlan(mergePlanLists(local, theirs, tombstones())),
     game: (local, theirs) =>
       normalizeGame(mergeGameStates(local, theirs, loaders.sessions(), loaders.subjects())),
   };
@@ -110,6 +116,7 @@ export const latestAccountData = (local) => {
     subjects,
     sessions,
     tombstones: withStored(K.tombstones, loaders.tombstones, local.tombstones, mergeTombstones),
+    ...(local.studyPlan ? { studyPlan: withStored(K.studyPlan, loaders.studyPlan, local.studyPlan, merge.studyPlan) } : {}),
     game: withStored(K.game, loaders.game, local.game, merge.game),
     themeId: loadJson(K.theme, local.themeId),
     onboarded,

@@ -6,7 +6,8 @@ import { isTimestamp, nowIso } from "./records.js";
 // out, and a merge can still tell "deleted here" from "never existed here".
 
 // Always present. Other kinds are kept only while they hold an entry: the
-// "subtasks" kind (N19), and any kind a newer build adds (N9). That keeps
+// "subtasks" kind (N19), the "planBlocks" kind (planned study blocks, keyed
+// by block id), and any kind a newer build adds (N9). That keeps
 // stored tombstones and backups without a subtask delete exactly as before.
 export const TOMBSTONE_KINDS = ["subjects", "topics", "milestones", "sessions"];
 
@@ -60,10 +61,12 @@ export const deletedAt = (tombstones, kind, id) =>
 // Undo of a delete. Unchanged (same object) when there is nothing to remove.
 export const removeTombstone = (tombstones, kind, id) => {
   if (!Object.hasOwn(tombstones[kind] || {}, id)) return tombstones;
-  return {
+  const result = {
     ...tombstones,
     [kind]: Object.fromEntries(Object.entries(tombstones[kind]).filter(([key]) => key !== id)),
   };
+  if (!Object.keys(result[kind]).length && !TOMBSTONE_KINDS.includes(kind)) delete result[kind];
+  return result;
 };
 
 // Per id, the later deletion wins. Kinds this build doesn't know merge the
