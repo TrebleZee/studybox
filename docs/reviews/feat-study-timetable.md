@@ -1,7 +1,7 @@
 # Review: feat/study-timetable (PR #72, target v1.20.0)
 
 Date: 2026-11-29 | Reviewer: release-reviewer | Fixer: release-fixer
-Verdict: blocked. The timetable merge conflict is fixed, but the full test suite is blocked by Vitest denying the PDF worker import.
+Verdict: clean. The timetable merge conflict and the Vitest worktree PDF-worker import are fixed.
 
 ## Findings
 
@@ -17,4 +17,4 @@ Verdict: blocked. The timetable merge conflict is fixed, but the full test suite
 
 ## Checks
 
-lint pass; targeted test pass (3 files, 70 tests); full test blocked (737 tests passed; 28 suites failed to load because Vitest denied `pdf.worker.min.mjs?url`); build pass (main bundle 917.35 kB, 271.40 kB gzip)
+lint pass; full test pass (77 files, 951 tests); build pass (main bundle 917.35 kB, 271.40 kB gzip)
