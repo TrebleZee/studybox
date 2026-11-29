@@ -2,14 +2,14 @@
 
 The one page to read to know where StudyBox is: what changed recently, how far through the plan it is, and what needs someone to act. It is kept current by the workflow. Every PR updates it (see the `git-workflow` skill, step 2b), and every readiness pass refreshes the progress section. It states only what is true once the PR that writes it has merged: tags, releases, production, open PRs and check state happen after the merge, so they live on GitHub and Vercel, not here (`git-workflow` step 4g). `src/statusDoc.test.js` fails if the version below disagrees with `package.json` or if one of those rows comes back.
 
-Last updated: 2026-10-07
+Last updated: 2026-11-29
 
 ## Current state
 
 | | |
 | --- | --- |
 | Current version | 1.19.10 |
-| Current goal | `.claude/commands/goal.md`: Phase C1 (stop losing data, round 3) with Phase G (keyboard, focus, offline, size); Phase C2 follows |
+| Current goal | `.claude/commands/goal.md`: Phase C1 (stop losing data, round 3) with Phase G (keyboard, focus, offline, size); Phase C2 follows. Next planned goal: `docs/goals/2026-11-study-planning-and-notes.md` |
 | Readiness | A3.4 exit check passed on 2026-10-07: N8, N9, N10, N11, N12, N13 and N19 are closed and re-verified, and the pass opened only `low` rows (N30 to N34, C15). Backend spike on test data: ready by its gate, but not worth starting before the B1 answer. Accounts and sync (2.0): not ready. Social features (2.x): not ready. Open: 1 `high` (N26, re-rated from `medium`; its first step is the maintainer's choice of how the game syncs), 2 `blocker` (B1, V1). Report: `docs/readiness/2026-10-07-a3-exit.md` |
 
 ## Recent changes
@@ -18,6 +18,7 @@ Newest first. One line per merged PR: what changed for the user (or "no user-fac
 
 | PR | Change | Closes | Version |
 | --- | --- | --- | --- |
+| [#71](https://github.com/TrebleZee/studybox/pull/71) | Added a local-first roadmap for a study timetable, topic confidence and recommendations, and notes/whiteboard. No user-facing change | none | none |
 | [#70](https://github.com/TrebleZee/studybox/pull/70) | Readiness pass: the A3.4 exit check passed; the goal moves to Phase C1 (stop losing data, round 3) and Phase G. No user-facing change | C15 | none |
 | [#69](https://github.com/TrebleZee/studybox/pull/69) | Merge and Restore from file no longer overwrite, or leave out of their undo, a change another open tab saved while the file was being read | R1 (#66 review) | v1.19.10 |
 | [#68](https://github.com/TrebleZee/studybox/pull/68) | Adding a subject from a spec PDF: a slow PDF read or catalogue load can no longer overwrite a newer upload or title choice, or refill the form after Clear | R2 (#66 review) | v1.19.9 |
@@ -118,6 +119,7 @@ Work the goal's **Parallel lanes**: one session per lane, each in its own worktr
 3. After C1.4, lane 1 continues with `fix/focus-management` (C11). `fix/backup-download-revoke` (A2.12) slots into lane 1 once the maintainer's Safari check lands (item 5).
 4. Lane 2 then moves to Phase C2: `fix/restore-rebuilds-game`, `chore/record-actions`, and `fix/asana-session-tags` only if the 25 Oct answer asks for it.
 5. Lane 6 (Phase V) does not start before a "go" on 25 Oct.
+6. After the current goal is complete, start the next planned work in `docs/goals/2026-11-study-planning-and-notes.md`. Its first branch is `feat/study-timetable`; continue through the goal's dependency order.
 
 ## Known risks
 
