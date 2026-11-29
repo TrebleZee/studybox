@@ -118,6 +118,7 @@ Work the goal's **Parallel lanes**: one session per lane, each in its own worktr
 3. After C1.4, lane 1 continues with `fix/focus-management` (C11). `fix/backup-download-revoke` (A2.12) slots into lane 1 once the maintainer's Safari check lands (item 5).
 4. Lane 2 then moves to Phase C2: `fix/restore-rebuilds-game`, `chore/record-actions`, and `fix/asana-session-tags` only if the 25 Oct answer asks for it.
 5. Lane 6 (Phase V) does not start before a "go" on 25 Oct.
+6. After the current goal is complete, start the next planned work in `docs/goals/2026-11-study-planning-and-notes.md`. Its first branch is `feat/study-timetable`; continue through the goal's dependency order.
 
 ## Known risks
 
