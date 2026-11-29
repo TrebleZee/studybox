@@ -5,6 +5,7 @@ import LogView from "./components/LogView.jsx";
 import Onboarding from "./components/Onboarding.jsx";
 import PlannerView from "./components/PlannerView.jsx";
 import SettingsView from "./components/SettingsView.jsx";
+import TimetableView from "./components/TimetableView.jsx";
 import TopBar from "./components/TopBar.jsx";
 import SaveFailedBanner from "./components/SaveFailedBanner.jsx";
 import BottomBars from "./components/BottomBars.jsx";
@@ -19,6 +20,7 @@ import useSpaceToggle from "./hooks/useSpaceToggle.js";
 import useUndoDelete from "./hooks/useUndoDelete.js";
 import { buildCss } from "./utils/appCss.js";
 import { buildBackup, downloadBackup, parseBackup, readFileText } from "./utils/backup.js";
+import { loggedSecs } from "./utils/format.js";
 import { draftFields, timedTopic } from "./utils/sessionDraft.js";
 import { applyLoggedSession, deriveXP, streakExpiry, validateStreak } from "./utils/gameLogic.js";
 import { latestAccountData, loaders, tabMerges } from "./store/appState.js";
@@ -66,6 +68,7 @@ export default function StudyBox() {
   const [asanaCfg, setAsanaCfg] = usePersistedState(STORAGE_KEYS.asana, loaders.asana);
   const [asanaStats, setAsanaStats] = usePersistedState(STORAGE_KEYS.asanaStats, loaders.asanaStats);
   const [game, setGame] = usePersistedState(STORAGE_KEYS.game, loaders.game, merge.game);
+  const [studyPlan, setStudyPlan] = usePersistedState(STORAGE_KEYS.studyPlan, loaders.studyPlan, merge.studyPlan);
   const entomb = (kind, id) => setTombstones((prev) => addTombstone(prev, kind, id));
   const templateRequest = useRef(0);
   // The unlogged session's note, tags and timed topic are saved alongside the
@@ -115,10 +118,7 @@ export default function StudyBox() {
   const sub = subjects.find((subject) => subject.id === sel) || subjects[0] || null;
   const asanaEnabled = asanaCfg.enabled;
   const asanaSelected = asanaEnabled && sel === asanaCfg.id;
-  const asanaPct =
-    asanaStats && asanaStats.total > 0
-      ? Math.round((asanaStats.completed / asanaStats.total) * 100)
-      : null;
+  const asanaPct = asanaStats?.total > 0 ? Math.round((asanaStats.completed / asanaStats.total) * 100) : null;
   const canTime = asanaSelected || Boolean(sub);
 
   const timer = useTimer({
@@ -138,7 +138,7 @@ export default function StudyBox() {
   const orphaned = sessionInProgress && !timedSubject && !timingAsana; // its subject was deleted (N15)
   const needsOnboarding = placeholder(subjects);
   const { undo, noteDeletion, noteTimerReset, undoDelete, clearUndo } = useUndoDelete({
-    ...{ subjects, sessions, tombstones, setSubjects, setSessions, setTombstones, timerBusy: sessionInProgress || timer.elsewhere },
+    ...{ subjects, sessions, tombstones, studyPlan, setSubjects, setSessions, setTombstones, setStudyPlan, timerBusy: sessionInProgress || timer.elsewhere },
     onRestore: ({ id, selected, timed, timer: reset, topicId }) => {
       if (reset) timer.restore(reset);
       // Undoing a Reset brings its timed topic back the way a reload does.
@@ -171,11 +171,8 @@ export default function StudyBox() {
 
   useSpaceToggle(() => (running ? timer.pause() : timer.start()));
 
-  const subTotal = (id) =>
-    sessions
-      .filter((session) => session.subjectId === id)
-      .reduce((sum, session) => sum + session.duration, 0);
-  const grandTotal = sessions.reduce((sum, session) => sum + session.duration, 0);
+  const subTotal = (id) => loggedSecs(sessions, id);
+  const grandTotal = loggedSecs(sessions);
 
   const timerColor =
     (timingAsana ? asanaCfg.color : timedSubject?.color) ||
@@ -360,8 +357,22 @@ export default function StudyBox() {
     setSessions((prev) => prev.filter((s) => s.id !== id));
   };
 
+  // Planned blocks never touch sessions, XP or streaks: Start only starts a new session on the block's subject and topic.
+  const deleteBlock = (id, name) => {
+    noteDeletion("planBlocks", id, null, { name });
+    entomb("planBlocks", id);
+    setStudyPlan((prev) => prev.filter((block) => block.id !== id));
+  };
+  const startBlock = (subjectId, topicId) => {
+    if (!subjects.some((subject) => subject.id === subjectId) || !timer.startFor(subjectId)) return false;
+    setSel(subjectId);
+    setExpandedTopic(timedTopic(subjects, subjectId, topicId)?.topicId ?? null);
+    changeView("planner");
+    return true;
+  };
+
   const exportData = () => {
-    const backup = buildBackup({ subjects, sessions, themeId, game, tombstones });
+    const backup = buildBackup({ subjects, sessions, themeId, game, tombstones, studyPlan });
     downloadBackup(backup);
     setBackupMessage((message) => ({ type: "success", text: "Backup downloaded.", undo: message?.undo }));
   };
@@ -371,6 +382,7 @@ export default function StudyBox() {
     setSessions(data.sessions);
     setTombstones(data.tombstones);
     setGame(data.game);
+    if (data.studyPlan) setStudyPlan(data.studyPlan);
   };
 
   // Restore replaces everything with the file. Merge ({ merge: true }) folds
@@ -381,9 +393,9 @@ export default function StudyBox() {
       const restored = parseBackup(await readFileText(file));
       templateRequest.current += 1;
       // What's here now, another tab's saves during the read included (R1); Undo is offered only while it's unchanged (utils/undo.js).
-      const before = { ...latestAccountData({ subjects, sessions, tombstones, game, themeId, onboarded }), sel, timedSubjectId };
+      const before = { ...latestAccountData({ subjects, sessions, tombstones, game, themeId, onboarded, studyPlan }), sel, timedSubjectId };
       if (merge) {
-        const theirs = { subjects: restored.subjects ?? [], sessions: restored.sessions ?? [] };
+        const theirs = { subjects: restored.subjects ?? [], sessions: restored.sessions ?? [], studyPlan: restored.studyPlan ?? [] };
         const incoming = { ...theirs, tombstones: restored.tombstones, game: restored.game ?? before.game };
         const merged = mergeData(before, incoming);
         setData(merged);
@@ -412,7 +424,7 @@ export default function StudyBox() {
 
   // Undo merge or Undo restore (N11), beside the import's message.
   const offer = backupMessage?.undo;
-  const current = useMemo(() => ({ subjects, sessions, tombstones, game, themeId }), [subjects, sessions, tombstones, game, themeId]);
+  const current = useMemo(() => ({ subjects, sessions, tombstones, game, themeId, studyPlan }), [subjects, sessions, tombstones, game, themeId, studyPlan]);
   const canUndo = useMemo(() => canUndoImport(offer, current), [offer, current]); // not on every timer tick (R2)
   const appUpdate = useAppUpdate({ busy: sessionInProgress || Boolean(undo) || canUndo, idle: view === "planner" && !needsOnboarding });
   const undoImport = () => {
@@ -499,15 +511,7 @@ export default function StudyBox() {
               loggedSecs={sub ? subTotal(sub.id) : 0}
               grandTotal={grandTotal}
               subTotal={subTotal}
-              asana={{
-                enabled: asanaEnabled,
-                cfg: asanaCfg,
-                pct: asanaPct,
-                selected: asanaSelected,
-                task: asanaTask,
-                setTask: setAsanaTask,
-                setStats: setAsanaStats,
-              }}
+              asana={{ enabled: asanaEnabled, cfg: asanaCfg, pct: asanaPct, selected: asanaSelected, task: asanaTask, setTask: setAsanaTask, setStats: setAsanaStats }}
               timer={{
                 running,
                 displaySecs,
@@ -518,17 +522,12 @@ export default function StudyBox() {
                 ...{ start: timer.start, pause: timer.pause, elsewhere: timer.elsewhere, takeOver: timer.takeOver, orphaned, chooseSubject: timer.setTimedSubjectId },
                 reset: () => noteTimerReset(timer.reset(), { topicId: draftTopicId }),
               }}
-              session={{
-                note,
-                setNote,
-                tags: sessionTags,
-                setTags: setSessionTags,
-                expandedTopic,
-                setExpandedTopic,
-              }}
+              session={{ note, setNote, tags: sessionTags, setTags: setSessionTags, expandedTopic, setExpandedTopic }}
               actions={actions}
             />
           )}
+
+          {view === "timetable" && <TimetableView C={C} subjects={subjects} plan={studyPlan} setPlan={setStudyPlan} onDelete={deleteBlock} onStart={startBlock} />}
 
           {view === "log" && (
             <LogView

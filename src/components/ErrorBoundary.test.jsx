@@ -89,7 +89,7 @@ describe("ErrorBoundary", () => {
     expect(backup.subjects).toEqual(subjects);
     expect(backup.sessions).toEqual(sessions);
     expect(backup.theme).toBe("forest");
-    expect(backup.version).toBe(3);
+    expect(backup.version).toBe(4);
     expect(JSON.stringify(backup)).not.toContain("secret-token");
   });
 

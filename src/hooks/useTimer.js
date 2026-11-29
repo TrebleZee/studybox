@@ -190,6 +190,17 @@ export default function useTimer({ canTime, defaultSubjectId, onAdopt }) {
     setStartedAt(startTime - elapsed * 1000);
   };
 
+  // A planned block's Start: a new session on `subjectId`, only while nothing
+  // is on the timer here or in another window. Returns whether it started.
+  const startFor = (subjectId) => {
+    if (elsewhere || running || elapsed > 0 || !subjectId) return false;
+    const startTime = Date.now();
+    setTimedSubjectId(subjectId);
+    setNow(startTime);
+    setStartedAt(startTime);
+    return true;
+  };
+
   const pause = () => {
     setElapsed(displaySecs);
     setStartedAt(null);
@@ -218,5 +229,5 @@ export default function useTimer({ canTime, defaultSubjectId, onAdopt }) {
   // Moves the session another tab owns to this one; that tab lets it go.
   const takeOver = () => adopt(loadJson(STORAGE_KEYS.timer, null));
 
-  return { running, displaySecs, timedSubjectId, setTimedSubjectId, start, pause, reset, restore, elsewhere, takeOver };
+  return { running, displaySecs, timedSubjectId, setTimedSubjectId, start, startFor, pause, reset, restore, elsewhere, takeOver };
 }

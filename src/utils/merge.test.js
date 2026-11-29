@@ -24,15 +24,27 @@ const session = (id, day, extra = {}) => ({
   ...extra,
 });
 
-const copy = ({ subjects = [], sessions = [], tombstones = emptyTombstones(), game = DEFAULT_GAME } = {}) => ({
+const copy = ({ subjects = [], sessions = [], studyPlan, tombstones = emptyTombstones(), game = DEFAULT_GAME } = {}) => ({
   subjects: normalizeSubjects(subjects),
   sessions: normalizeSessions(sessions),
   tombstones,
   game,
+  ...(studyPlan ? { studyPlan } : {}),
 });
-
 const merge = (a, b) => mergeData(a, b, NOW);
 const ids = (list) => list.map((item) => item.id);
+const block = (id, day, extra = {}) => ({
+  id,
+  date: `2026-10-${String(day).padStart(2, "0")}`,
+  startTime: "09:00",
+  durationMinutes: 30,
+  subjectId: "physics",
+  subjectName: "Physics",
+  done: false,
+  createdAt: at(day),
+  updatedAt: at(day),
+  ...extra,
+});
 
 describe("mergeData", () => {
   it("keeps sessions logged on either device, newest first", () => {
@@ -68,6 +80,36 @@ describe("mergeData", () => {
     const a = copy({ sessions: [session("s", 3, { note: "kept", updatedAt: at(6) })] });
     const b = copy({ tombstones: addTombstone(emptyTombstones(), "sessions", "s", at(4)) });
     expect(merge(a, b).sessions[0].note).toBe("kept");
+  });
+
+  it("merges planned blocks by id, preserving the later edit and sorted calendar order", () => {
+    const a = copy({ studyPlan: [block("later", 4), block("same", 3, { note: "old" })] });
+    const b = copy({ studyPlan: [block("earlier", 2), block("same", 3, { note: "new", updatedAt: at(5) })] });
+    expect(merge(a, b).studyPlan).toEqual([block("earlier", 2), block("same", 3, { note: "new", updatedAt: at(5) }), block("later", 4)]);
+    expect(merge(b, a).studyPlan).toEqual(merge(a, b).studyPlan);
+  });
+
+  it("resolves concurrent overlapping planned blocks deterministically", () => {
+    const first = block("plan-b", 3, { startTime: "09:00", updatedAt: at(5) });
+    const simultaneous = block("plan-a", 3, { startTime: "09:15", updatedAt: at(5) });
+    const a = copy({ studyPlan: [first] });
+    const b = copy({ studyPlan: [simultaneous] });
+
+    const merged = merge(a, b);
+    expect(merged.studyPlan).toEqual([simultaneous]);
+    expect(merge(b, a).studyPlan).toEqual(merged.studyPlan);
+    expect(merge(merged, merged).studyPlan).toEqual(merged.studyPlan);
+
+    const newer = { ...first, updatedAt: at(6) };
+    expect(merge(copy({ studyPlan: [simultaneous] }), copy({ studyPlan: [newer] })).studyPlan).toEqual([newer]);
+  });
+
+  it("does not resurrect a planned block deleted on either copy", () => {
+    const stale = block("plan-1", 3);
+    const a = copy({ studyPlan: [stale] });
+    const b = copy({ tombstones: addTombstone(emptyTombstones(), "planBlocks", "plan-1", at(4)) });
+    expect(merge(a, b).studyPlan).toEqual([]);
+    expect(merge(b, a).studyPlan).toEqual([]);
   });
 
   it("does not resurrect a deleted record that the other device never touched", () => {

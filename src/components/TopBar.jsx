@@ -5,6 +5,7 @@ import VersionTag from "./VersionTag.jsx";
 
 const VIEWS = [
   ["planner", "Planner"],
+  ["timetable", "Timetable"],
   ["log", "Log"],
   ["analysis", "Analysis"],
   ["settings", "Settings"],

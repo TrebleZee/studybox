@@ -6,6 +6,7 @@ import {
   emptyTombstones,
   mergeTombstones,
   normalizeTombstones,
+  removeTombstone,
   subtaskKey,
 } from "./tombstones.js";
 
@@ -18,6 +19,11 @@ describe("tombstones", () => {
     const after = addTombstone(before, "sessions", "sess-1", T1);
     expect(deletedAt(after, "sessions", "sess-1")).toBe(T1);
     expect(deletedAt(before, "sessions", "sess-1")).toBeNull();
+  });
+
+  it("drops empty optional tombstone kinds when undoing their last deletion", () => {
+    const deleted = addTombstone(emptyTombstones(), "planBlocks", "plan-1", T1);
+    expect(removeTombstone(deleted, "planBlocks", "plan-1")).toEqual(emptyTombstones());
   });
 
   it("key topics and milestones by their subject", () => {

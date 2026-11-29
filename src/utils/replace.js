@@ -17,8 +17,10 @@ import { addTombstone, childKey, deletedAt, emptyTombstones, mergeTombstones, su
 //   judged on its own fields and each subtask on its own, as they merge
 //   (N19). Anything else keeps its stamps exactly.
 //
-// current: { subjects, sessions, tombstones }; next: any of { subjects,
-// sessions, tombstones }. A list next doesn't carry is left as it is.
+// current: { subjects, sessions, tombstones, studyPlan? }; next: any of {
+// subjects, sessions, tombstones, studyPlan }. A list next doesn't carry is
+// left as it is (a backup from before the timetable leaves the plan here).
+// Planned blocks replace like sessions, under the "planBlocks" tombstone kind.
 
 const stamp = (record) => record?.updatedAt || "";
 
@@ -126,14 +128,16 @@ export const replaceData = (current, next, { placeholder = false, now = nowIso()
   let tombstones = mergeTombstones(current.tombstones ?? emptyTombstones(), next.tombstones ?? emptyTombstones());
   let { subjects, sessions } = current;
   if (next.subjects) ({ subjects, tombstones } = replaceSubjects(current.subjects, next.subjects, tombstones, placeholder, now));
-  if (next.sessions) {
-    const here = byId(current.sessions);
-    missingFrom(current.sessions, byId(next.sessions)).forEach(
-      (id) => (tombstones = addTombstone(tombstones, "sessions", id, now))
-    );
-    sessions = next.sessions.map((session) =>
-      settle(session, here.get(session.id), deletedAt(tombstones, "sessions", session.id), now)
-    );
-  }
-  return { subjects, sessions, tombstones };
+  // Records of one flat kind (sessions, planned blocks): what next drops is tombstoned.
+  const replaceList = (list, nextList, kind) => {
+    const here = byId(list);
+    missingFrom(list, byId(nextList)).forEach((id) => (tombstones = addTombstone(tombstones, kind, id, now)));
+    return nextList.map((record) => settle(record, here.get(record.id), deletedAt(tombstones, kind, record.id), now));
+  };
+  if (next.sessions) sessions = replaceList(current.sessions, next.sessions, "sessions");
+  const result = { subjects, sessions, tombstones };
+  if (next.studyPlan) result.studyPlan = replaceList(current.studyPlan || [], next.studyPlan, "planBlocks");
+  else if (current.studyPlan) result.studyPlan = current.studyPlan;
+  result.tombstones = tombstones;
+  return result;
 };

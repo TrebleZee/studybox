@@ -22,6 +22,7 @@ StudyBox is a local-first study planner and revision timer for GCSE and A-level 
 | `sb-game` | account | Streak, XP (`legacyXP` only; XP itself is derived) and freezes |
 | `sb-theme` | account | Selected theme |
 | `sb-tombstones` | account | What was deleted and when |
+| `sb-study-plan` | account | Planned timetable blocks (not logged sessions) |
 | `sb-asana` | device | Asana integration settings (off until the user opts in) |
 | `sb-asana-stats` | device | Last fetched Asana progress |
 | `sb-onboarded` | device | First-run setup dismissed |
@@ -47,9 +48,10 @@ StudyBox is a local-first study planner and revision timer for GCSE and A-level 
 - **Topic:** `id`, `name`, `done`, `subtasks`; optional `paper` (one paper id or a list), `higherOnly`, `keepAsTopic`, `catalogueTopicId`.
 - **Milestone:** `id`, `name`, `kind` (`nea` / `practical` / `coursework` / `other`), `due` (`YYYY-MM-DD` or `null`), `done`. Milestones never award XP.
 - **Session:** `id`, `subjectId`, `subjectName`, `subjectColor`, `duration` (seconds), `date`, `note`, `tags`.
-- **Sync-safe records (schema v3):** new records get `newId` (prefixed UUID); every edit stamps the record it changes with `touch` (`createdAt` / `updatedAt`, optional, never invented by normalizers); every delete of a subject, topic, milestone or session writes a tombstone to `sb-tombstones`; `mergeData` in `src/utils/merge.js` is the single merge (last write wins per record). Ids are untrusted strings and are only ever looked up by own key.
+- **Planned study block:** stored separately in `sb-study-plan`, with a local date and start time, duration, subject and optional topic, saved display-name snapshots, and completion state. The timetable is weekly on desktop and a daily agenda on mobile; blocks cannot overlap or cross midnight. Completing a block never creates a session or affects XP, streaks or Analysis.
+- **Sync-safe records (schema v3):** new records get `newId` (prefixed UUID); every edit stamps the record it changes with `touch` (`createdAt` / `updatedAt`, optional, never invented by normalizers); every delete of a subject, topic, milestone, session or planned block writes a tombstone to `sb-tombstones` (`planBlocks` for planned blocks); `mergeData` in `src/utils/merge.js` is the single merge (last write wins per record). Ids are untrusted strings and are only ever looked up by own key.
 - **XP** is always `deriveXP(sessions, subjects) + legacyXP`: one per minute studied plus 10 per completed topic. Nothing increments it, so deleting or unticking takes XP back.
-- **Backups** are JSON with `version: 3`. Unversioned, v1, v2 and v3 files all load; a newer version is refused. Restore replaces; Merge combines (undoable until the next import or reload). Deletes are undoable from the undo bar.
+- **Backups** are JSON with `version: 4`. Unversioned, v1, v2, v3 and v4 files all load; a newer version is refused. v4 adds planned blocks; a pre-v4 backup leaves the current plan in place on restore and adds no blocks on merge. Restore replaces; Merge combines (undoable until the next import or reload). Deletes are undoable from the undo bar.
 - **Catalogue:** 72 real specifications (AQA, Edexcel, OCR) bundled in `src/data/specs/`, with papers, topics, option groups and milestones; published summer 2027 exam dates drive the countdown and pacing for subjects sat in 2027.
 
 ## Rules that do not bend

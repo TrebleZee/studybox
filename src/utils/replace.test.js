@@ -12,6 +12,17 @@ const nowMs = Date.parse(now);
 const topic = (id, done = false, updatedAt) => ({ id, name: id, done, subtasks: [], ...(updatedAt ? { updatedAt } : {}) });
 const subject = (id, topics = [], extra = {}) => ({ id, name: id, color: "#123456", topics, ...extra });
 const session = (id, note = "", updatedAt = at(9)) => ({ id, subjectId: "maths", duration: 600, date: at(9), note, tags: [], updatedAt });
+const planBlock = (id, extra = {}) => ({
+  id,
+  date: "2026-09-15",
+  startTime: "09:00",
+  durationMinutes: 30,
+  subjectId: "maths",
+  subjectName: "Maths",
+  done: false,
+  updatedAt: at(9),
+  ...extra,
+});
 
 const here = {
   subjects: [
@@ -53,6 +64,30 @@ describe("replaceData", () => {
     const replaced = replaceData(here, { subjects: [] }, { now });
     expect(replaced.sessions).toBe(here.sessions);
     expect(replaced.tombstones.sessions).toEqual(here.tombstones.sessions);
+  });
+
+  it("replaces planned blocks with tombstones and keeps older backups from clearing the plan", () => {
+    const current = { ...here, studyPlan: [planBlock("plan-1"), planBlock("plan-2")] };
+    const replaced = replaceData(current, { studyPlan: [planBlock("plan-2")] }, { now });
+    expect(replaced.studyPlan).toEqual([planBlock("plan-2")]);
+    expect(replaced.tombstones.planBlocks).toEqual({ "plan-1": now });
+    const stale = mergeData({ ...current, game: DEFAULT_GAME }, { ...replaced, game: DEFAULT_GAME }, nowMs);
+    expect(stale.studyPlan.map((record) => record.id)).toEqual(["plan-2"]);
+
+    const oldBackup = replaceData(current, { subjects: [], sessions: [] }, { now });
+    expect(oldBackup.studyPlan).toBe(current.studyPlan);
+    expect(oldBackup.tombstones.planBlocks).toBeUndefined();
+  });
+
+  it("stamps a planned block that could lose to this copy or an existing tombstone", () => {
+    const current = { ...here, studyPlan: [planBlock("plan-1", { note: "mine", updatedAt: at(10) })] };
+    const incoming = planBlock("plan-1", { note: "file", updatedAt: at(9) });
+    const replaced = replaceData(current, { studyPlan: [incoming] }, { now });
+    expect(replaced.studyPlan[0]).toEqual({ ...incoming, updatedAt: now });
+
+    const tombstones = addTombstone(emptyTombstones(), "planBlocks", "plan-1", at(13));
+    const buried = replaceData({ ...current, tombstones }, { studyPlan: [incoming] }, { now });
+    expect(buried.studyPlan[0].updatedAt).toBe("2026-09-14T13:00:00.001Z");
   });
 
   it("keeps the tombstones here beside the new data's, so a file from before tombstones forgets no delete", () => {

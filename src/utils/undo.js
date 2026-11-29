@@ -10,16 +10,24 @@ import { addTombstone, childKey, deletedAt, removeTombstone, subtaskKey, TOMBSTO
 // delete in every tab, and takes the new tombstone away again. XP comes back
 // by itself because it is derived.
 //
-// kind: "subjects" | "sessions" | "topics" | "milestones" (the last two
-// within `subjectId`). State: { subjects, sessions, tombstones }.
+// kind: "subjects" | "sessions" | "planBlocks" | "topics" | "milestones" (the
+// last two within `subjectId`). State: { subjects, sessions, tombstones,
+// studyPlan? }.
 
 const tombstoneId = ({ kind, id, subjectId }) =>
   kind === "topics" || kind === "milestones" ? childKey(subjectId, id) : id;
 
-const listOf = ({ subjects, sessions }, kind, subjectId) => {
+const listOf = ({ subjects, sessions, studyPlan }, kind, subjectId) => {
   if (kind === "subjects") return subjects;
   if (kind === "sessions") return sessions;
+  if (kind === "planBlocks") return studyPlan || [];
   return subjects.find((subject) => subject.id === subjectId)?.[kind] || [];
+};
+
+const recordName = (kind, record) => {
+  if (kind === "sessions") return record.subjectName;
+  if (kind === "planBlocks") return `${record.subjectName || "study"} block`;
+  return record.name;
 };
 
 export const describeDeletion = (state, kind, id, subjectId = null) => {
@@ -27,7 +35,7 @@ export const describeDeletion = (state, kind, id, subjectId = null) => {
   const index = list.findIndex((record) => record.id === id);
   if (index < 0) return null;
   const record = list[index];
-  const entry = { kind, id, subjectId, index, record, name: kind === "sessions" ? record.subjectName : record.name };
+  const entry = { kind, id, subjectId, index, record, name: recordName(kind, record) };
   // A subject drops its milestones key with its last milestone; remembering
   // the key order puts it back where it was.
   const parent = subjectId ? state.subjects.find((subject) => subject.id === subjectId) : null;
@@ -56,13 +64,14 @@ const restoreStamp = (tombstone, now) => {
   return new Date(Date.parse(tombstone) + 1).toISOString();
 };
 
-export const restoreDeletion = ({ subjects, sessions, tombstones }, entry, now = nowIso()) => {
+export const restoreDeletion = ({ subjects, sessions, tombstones, studyPlan }, entry, now = nowIso()) => {
   const key = tombstoneId(entry);
   const record = touch(entry.record, restoreStamp(deletedAt(tombstones, entry.kind, key), now));
   const restoredTombstones = entry.previousTombstone
     ? addTombstone(tombstones, entry.kind, key, entry.previousTombstone)
     : removeTombstone(tombstones, entry.kind, key);
-  const state = { subjects, sessions, tombstones: restoredTombstones };
+  const state = { subjects, sessions, tombstones: restoredTombstones, ...(studyPlan ? { studyPlan } : {}) };
+  if (entry.kind === "planBlocks") return { ...state, studyPlan: insertAt(studyPlan || [], entry.index, record) };
   if (entry.kind === "subjects") return { ...state, subjects: insertAt(subjects, entry.index, record) };
   if (entry.kind === "sessions") return { ...state, sessions: insertAt(sessions, entry.index, record) };
   return {
@@ -91,7 +100,7 @@ const canonical = (value) =>
 // compared by content, not identity (C14): another tab's write that only
 // echoes records this tab already has is merged in as a new but identical
 // object, and must not withdraw the offer.
-const MERGED_KEYS = ["subjects", "sessions", "tombstones", "game"];
+const MERGED_KEYS = ["subjects", "sessions", "tombstones", "game", "studyPlan"];
 export const unchangedSinceMerge = (after, state) =>
   !!after && MERGED_KEYS.every((key) => after[key] === state[key] || canonical(after[key]) === canonical(state[key]));
 
@@ -151,7 +160,10 @@ export const restoreBeforeMerge = ({ before, after }, now = nowIso()) => {
       : restored;
   });
   const sessions = restampChanged(before.sessions, after.sessions, (id) => deletedAt(tombstones, "sessions", id), now);
-  return { ...before, subjects, sessions };
+  const plan = before.studyPlan && {
+    studyPlan: restampChanged(before.studyPlan, after.studyPlan, (id) => deletedAt(tombstones, "planBlocks", id), now),
+  };
+  return { ...before, subjects, sessions, ...plan };
 };
 
 // Undo restore (N11). Another open tab merges the restore into what it had
@@ -174,6 +186,7 @@ const sameData = (a, b) =>
 const sortById = (list) => [...list].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 const byIdOrder = (data) => ({
   ...data,
+  ...(data.studyPlan ? { studyPlan: sortById(data.studyPlan) } : {}),
   subjects: sortById(data.subjects).map((subject) => ({
     ...subject,
     topics: sortById(subject.topics || []),
@@ -207,6 +220,7 @@ const topicsKnown = (topics = [], knownLists) =>
 
 const recordsKnown = (state, sources) => {
   if (!allKnown(state.sessions, copiesOf(sources.map((source) => source.sessions)))) return false;
+  if (!allKnown(state.studyPlan, copiesOf(sources.map((source) => source.studyPlan || [])))) return false;
   const subjectFields = copiesOf(sources.map((source) => source.subjects.map(ownFields)));
   const subjectsKnown = state.subjects.every((subject) => {
     if (!subjectFields.get(subject.id)?.has(canonical(ownFields(subject)))) return false;
@@ -217,7 +231,7 @@ const recordsKnown = (state, sources) => {
     );
   });
   if (!subjectsKnown) return false;
-  return [...TOMBSTONE_KINDS, "subtasks"].every((kind) =>
+  return [...TOMBSTONE_KINDS, "subtasks", "planBlocks"].every((kind) =>
     Object.entries(state.tombstones?.[kind] || {}).every(([id, time]) =>
       sources.some((source) => deletedAt(source.tombstones, kind, id) === time)
     )

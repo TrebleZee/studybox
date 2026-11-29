@@ -14,5 +14,9 @@ export const fmtDur = (s) => {
   return h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
 };
 
+// Seconds logged in `sessions`: all of them, or one subject's.
+export const loggedSecs = (sessions, subjectId) =>
+  sessions.reduce((sum, session) => (subjectId === undefined || session.subjectId === subjectId ? sum + session.duration : sum), 0);
+
 export const fmtDate = (iso) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
